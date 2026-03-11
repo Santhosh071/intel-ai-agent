@@ -16,14 +16,15 @@ logger.add(
     level="INFO",
 )
 
-session_id = str(uuid.uuid4())[:8]   # Unique session each run
+session_id = "gunat-main-session"
 config     = {"configurable": {"thread_id": session_id}}
+
 print("\n" + "═"*55)
 print("  🤖  INTEL AI AGENT  —  Personal Assistant")
 print("═"*55)
 print("  Tools  : Weather · NASA · Crypto · Time · Documents")
+print("  Tools  : Web Search · News")
 print("  Type   : 'exit' or 'quit' to stop")
-print("  Tip    : Ask about your documents after running ingest.py")
 print("═"*55 + "\n")
 
 while True:
@@ -35,17 +36,33 @@ while True:
 
     if not user_input:
         continue
+
     if user_input.lower() in ("exit", "quit", "bye"):
         print("\nGoodbye! 👋")
         break
 
     try:
-        state = graph.invoke(
+        print("\nIntel: ", end="", flush=True)
+
+        final_response = ""
+
+        for chunk in graph.stream(
             {"messages": [{"role": "user", "content": user_input}]},
-            config=config,
-        )
-        response = state["messages"][-1].content
-        print(f"\nIntel: {response}\n")
+            config  = config,
+            stream_mode = "values",
+        ):
+            messages = chunk.get("messages", [])
+            if messages:
+                last = messages[-1]
+                if hasattr(last, "content") and last.content:
+                    if not hasattr(last, "tool_calls") or not last.tool_calls:
+                        if last.content != final_response:
+                            new_text = last.content[len(final_response):]
+                            print(new_text, end="", flush=True)
+                            final_response = last.content
+
+        print("\n")
+
     except Exception as e:
-        print(f"\n⚠ Error: {e}\n")
-        logger.error(f"graph.invoke failed: {e}")
+        print(f"\n\n⚠ Error: {e}\n")
+        logger.error(f"Streaming failed: {e}")
