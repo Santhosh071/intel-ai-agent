@@ -3,8 +3,8 @@ from pydantic import field_validator
 from functools import lru_cache
 from loguru import logger
 
-class Settings(BaseSettings):
 
+class Settings(BaseSettings):
     GROQ_API_KEY: str
     OPENWEATHER_API_KEY: str
     NASA_API_KEY: str = "DEMO_KEY"
@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     NEWSAPI_KEY: str | None = None
     REDIS_URL: str | None = None
     REDIS_TOKEN: str | None = None
+    ALPHAVANTAGE_KEY: str | None = None
+    CRICKETDATA_KEY: str | None = None
 
     @field_validator("GROQ_API_KEY")
     @classmethod

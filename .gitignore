@@ -1,8 +1,8 @@
-# ── SECRETS — NEVER COMMIT ───────────────────────────────
+# SECRETS — NEVER COMMIT
 .env
 .env.local
 
-# ── GENERATED DATA ───────────────────────────────────────
+# GENERATED DATA
 faiss_index/
 memory.db
 *.db
@@ -13,10 +13,10 @@ __pycache__/
 .ai_rag/
 ai_rag/
 
-# ── DOCUMENTS (your private files) ───────────────────────
+# DOCUMENTS PRIVATE FILES
 data/
 
-# ── IDE ───────────────────────────────────────────────────
+# IDE
 .vscode/
 .idea/
 *.swp

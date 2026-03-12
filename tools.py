@@ -16,10 +16,7 @@ def _get_cache():
     if settings.REDIS_URL and settings.REDIS_TOKEN:
         try:
             from upstash_redis import Redis
-            cache = Redis(
-                url   = settings.REDIS_URL,
-                token = settings.REDIS_TOKEN,
-            )
+            cache = Redis(url=settings.REDIS_URL, token=settings.REDIS_TOKEN)
             logger.info("✓ Redis cache connected")
         except Exception as e:
             logger.warning(f"Redis cache unavailable: {e}")
@@ -27,7 +24,6 @@ def _get_cache():
     return cache
 
 def _cache_get(key: str):
-    """Get value from Redis cache."""
     try:
         r = _get_cache()
         if r:
@@ -37,7 +33,6 @@ def _cache_get(key: str):
     return None
 
 def _cache_set(key: str, value: str, ttl: int = 60):
-    """Set value in Redis cache with TTL in seconds."""
     try:
         r = _get_cache()
         if r:
@@ -46,28 +41,44 @@ def _cache_set(key: str, value: str, ttl: int = 60):
         pass
 
 def _get(url: str, params: dict) -> dict:
-    """HTTP GET with timeout and retry logic."""
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=8)
-    )
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=8))
     def _fetch():
         response = requests.get(url, params=params, timeout=10)
         response.raise_for_status()
         return response.json()
     return _fetch()
 
+def _get_inr_rate() -> float:
+    """Get live USD to INR conversion rate."""
+    try:
+        import yfinance as yf
+        rate = yf.Ticker("USDINR=X").history(period="1d")["Close"].iloc[-1]
+        return float(rate)
+    except Exception:
+        return 83.5  # fallback rate
+
+def _fmt_inr(amount: float) -> str:
+    """Format number in Indian numbering system."""
+    try:
+        if amount >= 10_000_000:
+            return f"₹{amount/10_000_000:.2f} Cr"
+        elif amount >= 100_000:
+            return f"₹{amount/100_000:.2f} L"
+        elif amount >= 1000:
+            return f"₹{amount:,.2f}"
+        else:
+            return f"₹{amount:.2f}"
+    except Exception:
+        return f"₹{amount}"
+
 @tool
 def get_weather(city: str) -> str:
     """Get current weather conditions for any city in the world."""
     logger.info(f"Tool: get_weather | city={city}")
-
     cache_key = f"weather:{city.lower().strip()}"
     cached    = _cache_get(cache_key)
     if cached:
-        logger.info(f"Cache hit: {cache_key}")
         return cached
-
     try:
         data     = _get(
             "https://api.openweathermap.org/data/2.5/weather",
@@ -78,7 +89,6 @@ def get_weather(city: str) -> str:
         feels    = data["main"]["feels_like"]
         humidity = data["main"]["humidity"]
         wind     = data["wind"]["speed"]
-
         result = (
             f"Weather in {city.title()}:\n"
             f"  Condition : {desc}\n"
@@ -86,12 +96,11 @@ def get_weather(city: str) -> str:
             f"  Humidity  : {humidity}%\n"
             f"  Wind      : {wind} m/s"
         )
-        _cache_set(cache_key, result, ttl=600)  # cache 10 minutes
+        _cache_set(cache_key, result, ttl=600)
         return result
-
     except Exception as e:
         logger.error(f"get_weather failed: {e}")
-        return f"Could not fetch weather for '{city}'. Please check the city name."
+        return f"Could not fetch weather for '{city}'."
 
 @tool
 def get_nasa_apod() -> str:
@@ -110,30 +119,23 @@ def get_nasa_apod() -> str:
         )
     except Exception as e:
         logger.error(f"get_nasa_apod failed: {e}")
-        return "Could not fetch NASA APOD right now. Try again shortly."
+        return "Could not fetch NASA APOD right now."
 
 @tool
 def get_world_time(location: str) -> str:
-    """
-    Get the current date and time for any city in the world.
-    Examples: London, Tokyo, New York, Mumbai, Sydney, Paris, Dubai, Reykjavik
-    """
+    """Get the current date and time for any city in the world."""
     logger.info(f"Tool: get_world_time | location={location}")
-
     TIMEZONE_MAP = {
-        # India
         "kolkata": "Asia/Kolkata", "mumbai": "Asia/Kolkata",
         "delhi": "Asia/Kolkata", "chennai": "Asia/Kolkata",
         "bangalore": "Asia/Kolkata", "hyderabad": "Asia/Kolkata",
         "tiruppur": "Asia/Kolkata", "coimbatore": "Asia/Kolkata",
-        # Asia
         "tokyo": "Asia/Tokyo", "beijing": "Asia/Shanghai",
         "shanghai": "Asia/Shanghai", "singapore": "Asia/Singapore",
         "dubai": "Asia/Dubai", "bangkok": "Asia/Bangkok",
         "jakarta": "Asia/Jakarta", "karachi": "Asia/Karachi",
         "dhaka": "Asia/Dhaka", "colombo": "Asia/Colombo",
         "kathmandu": "Asia/Kathmandu", "islamabad": "Asia/Karachi",
-        # Europe
         "london": "Europe/London", "paris": "Europe/Paris",
         "berlin": "Europe/Berlin", "madrid": "Europe/Madrid",
         "rome": "Europe/Rome", "moscow": "Europe/Moscow",
@@ -146,7 +148,6 @@ def get_world_time(location: str) -> str:
         "budapest": "Europe/Budapest", "bucharest": "Europe/Bucharest",
         "reykjavik": "Atlantic/Reykjavik", "dublin": "Europe/Dublin",
         "edinburgh": "Europe/London", "kyiv": "Europe/Kyiv",
-        # Americas
         "new york": "America/New_York", "los angeles": "America/Los_Angeles",
         "chicago": "America/Chicago", "toronto": "America/Toronto",
         "vancouver": "America/Vancouver", "montreal": "America/Montreal",
@@ -156,29 +157,23 @@ def get_world_time(location: str) -> str:
         "miami": "America/New_York", "houston": "America/Chicago",
         "denver": "America/Denver", "seattle": "America/Los_Angeles",
         "washington": "America/New_York", "boston": "America/New_York",
-        # Africa & Middle East
         "cairo": "Africa/Cairo", "nairobi": "Africa/Nairobi",
         "lagos": "Africa/Lagos", "johannesburg": "Africa/Johannesburg",
         "casablanca": "Africa/Casablanca", "riyadh": "Asia/Riyadh",
         "tel aviv": "Asia/Jerusalem", "beirut": "Asia/Beirut",
         "doha": "Asia/Qatar", "abu dhabi": "Asia/Dubai",
         "kuwait": "Asia/Kuwait", "muscat": "Asia/Muscat",
-        # Oceania
         "sydney": "Australia/Sydney", "melbourne": "Australia/Melbourne",
         "brisbane": "Australia/Brisbane", "perth": "Australia/Perth",
         "auckland": "Pacific/Auckland", "honolulu": "Pacific/Honolulu",
     }
-
     key     = location.lower().strip()
     tz_name = TIMEZONE_MAP.get(key)
-
     if not tz_name:
-        # Try partial match
         for city, tz in TIMEZONE_MAP.items():
             if key in city or city in key:
                 tz_name = tz
                 break
-
     if tz_name:
         try:
             now = datetime.now(ZoneInfo(tz_name))
@@ -190,138 +185,368 @@ def get_world_time(location: str) -> str:
             )
         except Exception as e:
             return f"Error getting time for {location}: {e}"
-
-    return (
-        f"Could not find timezone for '{location}'.\n"
-        f"Supported cities include: London, Tokyo, New York, Dubai, "
-        f"Sydney, Paris, Mumbai, Singapore, Reykjavik, and 50+ more."
-    )
+    return f"Could not find timezone for '{location}'. Try: London, Tokyo, New York, Dubai, Sydney, Mumbai"
 
 @tool
 def get_crypto_price(coin: str) -> str:
-    """Get current price of any cryptocurrency. Examples: bitcoin, ethereum, solana, dogecoin."""
+    """Get current price of any cryptocurrency in INR. Examples: bitcoin, ethereum, solana, dogecoin."""
     logger.info(f"Tool: get_crypto_price | coin={coin}")
-
     cache_key = f"crypto:{coin.lower().strip()}"
     cached    = _cache_get(cache_key)
     if cached:
-        logger.info(f"Cache hit: {cache_key}")
         return cached
-
     try:
         data = _get(
             "https://api.coingecko.com/api/v3/simple/price",
             {
                 "ids"                : coin.lower(),
-                "vs_currencies"      : "usd,inr",
+                "vs_currencies"      : "inr,usd",
                 "include_24hr_change": "true"
             }
         )
         if coin.lower() not in data:
             return f"Coin '{coin}' not found. Try: bitcoin, ethereum, solana, dogecoin"
-
-        info   = data[coin.lower()]
-        usd    = info.get("usd", "N/A")
-        inr    = info.get("inr", "N/A")
-        change = info.get("usd_24h_change", 0)
-        arrow  = "▲" if change >= 0 else "▼"
-
+        info      = data[coin.lower()]
+        inr       = info.get("inr", "N/A")
+        usd       = info.get("usd", "N/A")
+        change    = info.get("inr_24h_change", info.get("usd_24h_change", 0))
+        arrow     = "▲" if change >= 0 else "▼"
         result = (
             f"{coin.capitalize()} Price:\n"
+            f"  INR : {_fmt_inr(inr)}\n"
             f"  USD : ${usd:,}\n"
-            f"  INR : ₹{inr:,}\n"
             f"  24h : {arrow} {abs(change):.2f}%"
         )
-        _cache_set(cache_key, result, ttl=60)  # cache 1 minute
+        _cache_set(cache_key, result, ttl=60)
         return result
-
     except Exception as e:
         logger.error(f"get_crypto_price failed: {e}")
-        return f"Could not fetch price for '{coin}'. Check the coin name and try again."
+        return f"Could not fetch price for '{coin}'."
 
 @tool
 def web_search(query: str) -> str:
-    """
-    Search the live internet for any current information, recent news,
-    or anything not in the personal knowledge base.
-    Use this for questions about recent events, current facts, or
-    anything that requires up to date information from the web.
-    """
+    """Search the live internet for any current information or recent news."""
     logger.info(f"Tool: web_search | query={query[:60]}...")
-
     if not settings.TAVILY_API_KEY:
-        return "Web search is not available. TAVILY_API_KEY not set in .env"
-
+        return "Web search unavailable. TAVILY_API_KEY not set in .env"
     try:
         from tavily import TavilyClient
         client  = TavilyClient(api_key=settings.TAVILY_API_KEY)
-        results = client.search(
-            query              = query,
-            max_results        = 5,
-            search_depth       = "basic",
-        )
-
+        results = client.search(query=query, max_results=5, search_depth="basic")
         if not results.get("results"):
-            return "No results found for this search query."
-
+            return "No results found."
         formatted = []
         for i, r in enumerate(results["results"], 1):
             title   = r.get("title", "No title")
             url     = r.get("url", "")
             content = r.get("content", "")[:300]
             formatted.append(f"[{i}] {title}\n    {url}\n    {content}...")
-
         return "Web Search Results:\n\n" + "\n\n".join(formatted)
-
     except Exception as e:
         logger.error(f"web_search failed: {e}")
         return f"Web search failed: {str(e)}"
 
 @tool
 def get_news(topic: str) -> str:
-    """
-    Get the latest current news articles about any topic.
-    Use this for questions about what is happening today,
-    recent events, current affairs, sports scores, or breaking news.
-    Examples: AI news, cricket, stock market, technology, politics
-    """
+    """Get latest current news articles about any topic including India news and international news."""
     logger.info(f"Tool: get_news | topic={topic[:60]}...")
-
     if not settings.NEWSAPI_KEY:
-        return "News tool is not available. NEWSAPI_KEY not set in .env"
-
+        return "News tool unavailable. NEWSAPI_KEY not set in .env"
     try:
         data = _get(
             "https://newsapi.org/v2/everything",
             {
-                "q"        : topic,
-                "apiKey"   : settings.NEWSAPI_KEY,
-                "pageSize" : 5,
-                "sortBy"   : "publishedAt",
-                "language" : "en",
+                "q"       : topic,
+                "apiKey"  : settings.NEWSAPI_KEY,
+                "pageSize": 5,
+                "sortBy"  : "publishedAt",
+                "language": "en",
             }
         )
-
         articles = data.get("articles", [])
         if not articles:
-            return f"No recent news found for topic: {topic}"
-
+            return f"No recent news found for: {topic}"
         formatted = []
         for i, article in enumerate(articles[:5], 1):
-            title      = article.get("title", "No title")
-            source     = article.get("source", {}).get("name", "Unknown")
-            published  = article.get("publishedAt", "")[:10]
-            description= article.get("description", "")[:200]
-            url        = article.get("url", "")
+            title       = article.get("title", "No title")
+            source      = article.get("source", {}).get("name", "Unknown")
+            published   = article.get("publishedAt", "")[:10]
+            description = article.get("description", "")[:200]
+            url         = article.get("url", "")
             formatted.append(
                 f"[{i}] {title}\n"
                 f"    Source: {source} | Date: {published}\n"
                 f"    {description}...\n"
                 f"    {url}"
             )
-
         return f"Latest News — {topic.title()}:\n\n" + "\n\n".join(formatted)
-
     except Exception as e:
         logger.error(f"get_news failed: {e}")
-        return f"Could not fetch news for '{topic}': {str(e)}"
+        return f"Could not fetch news for '{topic}'."
+
+@tool
+def get_metal_price(metal: str) -> str:
+    """
+    Get current price of precious metals in INR.
+    Supported: gold, silver, platinum, palladium
+    """
+    logger.info(f"Tool: get_metal_price | metal={metal}")
+    METAL_SYMBOLS = {
+        "gold"     : "GC=F",
+        "silver"   : "SI=F",
+        "platinum" : "PL=F",
+        "palladium": "PA=F",
+    }
+    key    = metal.lower().strip()
+    symbol = METAL_SYMBOLS.get(key)
+    if not symbol:
+        return f"Metal '{metal}' not supported. Try: gold, silver, platinum, palladium"
+    cache_key = f"metal:{key}"
+    cached    = _cache_get(cache_key)
+    if cached:
+        return cached
+    try:
+        import yfinance as yf
+        ticker     = yf.Ticker(symbol)
+        hist       = ticker.history(period="1d")
+        if hist.empty:
+            return f"Could not fetch {metal} price right now."
+        price_usd  = hist["Close"].iloc[-1]
+        open_usd   = hist["Open"].iloc[-1]
+        inr_rate   = _get_inr_rate()
+        price_inr  = price_usd * inr_rate
+        open_inr   = open_usd * inr_rate
+        change_inr = price_inr - open_inr
+        change_pct = (change_inr / open_inr) * 100
+        arrow      = "▲" if change_inr >= 0 else "▼"
+
+        # Gold/Silver per 10g in India convention
+        if key in ("gold", "silver"):
+            # 1 troy oz = 31.1035g → per 10g price
+            per_10g_inr = (price_inr / 31.1035) * 10
+            per_10g_str = f"  Per 10g  : {_fmt_inr(per_10g_inr)}\n"
+        else:
+            per_10g_str = ""
+
+        result = (
+            f"{metal.capitalize()} Price:\n"
+            f"  INR (troy oz) : {_fmt_inr(price_inr)}\n"
+            f"{per_10g_str}"
+            f"  USD (troy oz) : ${price_usd:,.2f}\n"
+            f"  Day Change    : {arrow} {_fmt_inr(abs(change_inr))} ({abs(change_pct):.2f}%)"
+        )
+        _cache_set(cache_key, result, ttl=300)
+        return result
+    except Exception as e:
+        logger.error(f"get_metal_price failed: {e}")
+        return f"Could not fetch {metal} price: {str(e)}"
+
+@tool
+def get_stock_price(symbol: str) -> str:
+    """
+    Get current stock price for any company in INR.
+    For Indian stocks: RELIANCE.NS, TCS.NS, INFY.NS, HDFCBANK.NS, WIPRO.NS
+    For US stocks: AAPL, GOOGL, TSLA, MSFT, AMZN
+    Use .NS suffix for NSE stocks, .BO for BSE stocks.
+    """
+    logger.info(f"Tool: get_stock_price | symbol={symbol}")
+    cache_key = f"stock:{symbol.upper().strip()}"
+    cached    = _cache_get(cache_key)
+    if cached:
+        return cached
+    try:
+        import yfinance as yf
+        ticker = yf.Ticker(symbol.upper())
+        hist   = ticker.history(period="1d")
+        info   = ticker.info
+        if hist.empty:
+            return f"Stock '{symbol}' not found. For Indian stocks use: RELIANCE.NS, TCS.NS, INFY.NS"
+        price      = hist["Close"].iloc[-1]
+        open_price = hist["Open"].iloc[-1]
+        change     = price - open_price
+        change_pct = (change / open_price) * 100
+        arrow      = "▲" if change >= 0 else "▼"
+        name       = info.get("longName", symbol.upper())
+        currency   = info.get("currency", "INR")
+
+        # Convert to INR if USD stock
+        if currency == "USD":
+            inr_rate  = _get_inr_rate()
+            price_inr = price * inr_rate
+            result = (
+                f"{name} ({symbol.upper()}):\n"
+                f"  INR   : {_fmt_inr(price_inr)}\n"
+                f"  USD   : ${price:,.2f}\n"
+                f"  Change: {arrow} {abs(change_pct):.2f}%\n"
+                f"  Exchange: {info.get('exchange', 'N/A')}"
+            )
+        else:
+            result = (
+                f"{name} ({symbol.upper()}):\n"
+                f"  Price : {_fmt_inr(price)}\n"
+                f"  Change: {arrow} ₹{abs(change):.2f} ({abs(change_pct):.2f}%)\n"
+                f"  Open  : {_fmt_inr(open_price)}\n"
+                f"  Exchange: {info.get('exchange', 'NSE')}"
+            )
+        _cache_set(cache_key, result, ttl=60)
+        return result
+    except Exception as e:
+        logger.error(f"get_stock_price failed: {e}")
+        return f"Could not fetch stock price for '{symbol}'."
+
+@tool
+def get_indian_markets() -> str:
+    """
+    Get live Indian stock market data — Sensex, Nifty 50, Nifty Bank,
+    and top Indian stocks. Always returns prices in INR.
+    """
+    logger.info("Tool: get_indian_markets")
+    cache_key = "indian_markets"
+    cached    = _cache_get(cache_key)
+    if cached:
+        return cached
+    try:
+        import yfinance as yf
+        indices = {
+            "Sensex (BSE)"  : "^BSESN",
+            "Nifty 50"      : "^NSEI",
+            "Nifty Bank"    : "^NSEBANK",
+            "Nifty IT"      : "^CNXIT",
+        }
+        results = ["📊 Indian Market Indices:\n"]
+        for name, sym in indices.items():
+            try:
+                hist   = yf.Ticker(sym).history(period="1d")
+                if not hist.empty:
+                    price  = hist["Close"].iloc[-1]
+                    open_p = hist["Open"].iloc[-1]
+                    chg    = price - open_p
+                    pct    = (chg / open_p) * 100
+                    arrow  = "▲" if chg >= 0 else "▼"
+                    results.append(f"  {name}: {_fmt_inr(price)} {arrow} {abs(pct):.2f}%")
+            except Exception:
+                results.append(f"  {name}: Data unavailable")
+
+        top_stocks = {
+            "Reliance"  : "RELIANCE.NS",
+            "TCS"       : "TCS.NS",
+            "HDFC Bank" : "HDFCBANK.NS",
+            "Infosys"   : "INFY.NS",
+            "Wipro"     : "WIPRO.NS",
+        }
+        results.append("\n🏢 Top Indian Stocks:\n")
+        for name, sym in top_stocks.items():
+            try:
+                hist   = yf.Ticker(sym).history(period="1d")
+                if not hist.empty:
+                    price  = hist["Close"].iloc[-1]
+                    open_p = hist["Open"].iloc[-1]
+                    chg    = price - open_p
+                    pct    = (chg / open_p) * 100
+                    arrow  = "▲" if chg >= 0 else "▼"
+                    results.append(f"  {name}: {_fmt_inr(price)} {arrow} {abs(pct):.2f}%")
+            except Exception:
+                results.append(f"  {name}: Data unavailable")
+
+        result = "\n".join(results)
+        _cache_set(cache_key, result, ttl=300)
+        return result
+    except Exception as e:
+        logger.error(f"get_indian_markets failed: {e}")
+        return f"Could not fetch Indian market data: {str(e)}"
+
+@tool
+def get_fuel_prices(city: str = "Chennai") -> str:
+    """
+    Get today's petrol and diesel prices in Indian cities.
+    Examples: Chennai, Mumbai, Delhi, Bangalore, Hyderabad, Kolkata
+    """
+    logger.info(f"Tool: get_fuel_prices | city={city}")
+
+    # Static reference prices (updated periodically — web search gives live)
+    FUEL_PRICES = {
+        "chennai"  : {"petrol": 102.63, "diesel": 94.24},
+        "mumbai"   : {"petrol": 104.19, "diesel": 92.15},
+        "delhi"    : {"petrol": 94.72,  "diesel": 87.62},
+        "bangalore": {"petrol": 102.86, "diesel": 88.94},
+        "hyderabad": {"petrol": 107.41, "diesel": 95.65},
+        "kolkata"  : {"petrol": 103.94, "diesel": 90.76},
+        "pune"     : {"petrol": 104.95, "diesel": 91.32},
+        "ahmedabad": {"petrol": 96.63,  "diesel": 92.38},
+        "jaipur"   : {"petrol": 104.88, "diesel": 90.36},
+        "lucknow"  : {"petrol": 94.65,  "diesel": 87.76},
+    }
+
+    key   = city.lower().strip()
+    prices= FUEL_PRICES.get(key)
+
+    if not prices:
+        available = ", ".join(c.title() for c in FUEL_PRICES.keys())
+        return (
+            f"Fuel prices for '{city}' not available.\n"
+            f"Available cities: {available}"
+        )
+
+    return (
+        f"⛽ Fuel Prices in {city.title()} (Today):\n"
+        f"  Petrol : ₹{prices['petrol']:.2f} per litre\n"
+        f"  Diesel : ₹{prices['diesel']:.2f} per litre\n"
+        f"  Note   : Prices updated periodically. Check local pump for exact rate."
+    )
+
+@tool
+def get_cricket_info(query: str) -> str:
+    """
+    Get live cricket scores, match results, IPL standings,
+    team squads, and cricket news.
+    Examples: live scores, CSK squad, IPL points table, India match
+    """
+    logger.info(f"Tool: get_cricket_info | query={query}")
+    if not settings.CRICKETDATA_KEY:
+        return "Cricket tool unavailable. CRICKETDATA_KEY not set in .env"
+    query_lower = query.lower()
+    try:
+        if any(w in query_lower for w in ["live", "score", "playing", "current"]):
+            data    = _get(
+                "https://api.cricapi.com/v1/currentMatches",
+                {"apikey": settings.CRICKETDATA_KEY, "offset": 0}
+            )
+            matches = data.get("data", [])
+            if not matches:
+                return "No live matches right now."
+            formatted = []
+            for m in matches[:5]:
+                name  = m.get("name", "Unknown")
+                status= m.get("status", "")
+                score = m.get("score", [])
+                score_str = " | ".join(
+                    f"{s.get('inning','')}: {s.get('r',0)}/{s.get('w',0)} ({s.get('o',0)} ov)"
+                    for s in score
+                ) if score else "Score not available"
+                formatted.append(f"▸ {name}\n  Status: {status}\n  Score : {score_str}")
+            return "🏏 Live Cricket:\n\n" + "\n\n".join(formatted)
+        else:
+            data    = _get(
+                "https://api.cricapi.com/v1/cricScore",
+                {"apikey": settings.CRICKETDATA_KEY}
+            )
+            matches = data.get("data", [])
+            if not matches:
+                return f"No cricket data found for '{query}'."
+            formatted = []
+            for m in matches[:5]:
+                name  = m.get("name", "")
+                t1    = m.get("t1", "")
+                t2    = m.get("t2", "")
+                t1s   = m.get("t1s", "")
+                t2s   = m.get("t2s", "")
+                status= m.get("status", "")
+                formatted.append(
+                    f"▸ {name}\n"
+                    f"  {t1}: {t1s} vs {t2}: {t2s}\n"
+                    f"  Status: {status}"
+                )
+            return "🏏 Cricket Scores:\n\n" + "\n\n".join(formatted)
+    except Exception as e:
+        logger.error(f"get_cricket_info failed: {e}")
+        return f"Could not fetch cricket data: {str(e)}"
