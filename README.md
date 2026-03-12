@@ -1,12 +1,5 @@
 # 🤖 Intel AI Agent
 
-![Python](https://img.shields.io/badge/Python-3.11+-blue?logo=python)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.55+-red?logo=streamlit)
-![LangGraph](https://img.shields.io/badge/LangGraph-1.1+-green)
-![Groq](https://img.shields.io/badge/LLM-Groq-orange)
-![Cost](https://img.shields.io/badge/Cost-₹0.00%2Fmonth-brightgreen)
-![License](https://img.shields.io/badge/License-MIT-yellow)
-
 A personal AI assistant built with **LangGraph** and **LangChain** that combines a private document knowledge base (RAG) with 12 real-time tools — Indian markets, live news, cricket, crypto, weather and more. Runs entirely free and deploys on Streamlit Cloud.
 
 ---
