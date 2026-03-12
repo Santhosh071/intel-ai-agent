@@ -38,29 +38,6 @@ A personal AI assistant built with **LangGraph** and **LangChain** that combines
 - Automatically detects and responds in the user's language
 - Supports: English · தமிழ் · हिंदी · తెలుగు · മലയാളം · বাংলা
 
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology | Purpose | Cost |
-|---|---|---|---|
-| LLM | Groq — llama-3.3-70b | AI reasoning and responses | Free |
-| Embeddings | HuggingFace all-MiniLM-L6-v2 | Document vectorization | Free (runs locally) |
-| Agent Framework | LangGraph + LangChain | Agent state machine and tool routing | Free |
-| Vector Database | Qdrant Cloud | Semantic document search | Free 1GB |
-| Memory Database | Supabase PostgreSQL | Persistent conversation history | Free 500MB |
-| Caching | Upstash Redis | API response caching | Free 10K/day |
-| Web Search | Tavily | Live internet search | Free 1000/month |
-| News | NewsAPI | Current headlines | Free 100/day |
-| Market Data | yfinance | Stocks, metals, indices | Free unlimited |
-| Cricket | CricAPI | Live scores and IPL | Free 100/day |
-| Frontend | Streamlit | Browser chat UI and dashboard | Free |
-| Deployment | Streamlit Community Cloud | Public hosting | Free |
-
-**Total monthly cost: ₹0.00** 🎉
-
----
-
 ## 🏗️ Architecture
 
 ```
@@ -105,34 +82,6 @@ User (Browser / Mobile / Terminal)
 │  .env        — All keys (never in code)   │
 └───────────────────────────────────────────┘
 ```
-
----
-
-## 📁 Project Structure
-
-```
-intel-ai-agent/
-│
-├── .env                  ← API keys — never commit this
-├── .env.example          ← Template with placeholder values
-├── .gitignore            ← Protects secrets and data from Git
-├── requirements.txt      ← All Python dependencies
-├── README.md             ← This file
-│
-├── settings.py           ← Secure config via pydantic-settings
-├── agent.py              ← LangGraph brain — routes to 12 tools
-├── tools.py              ← All 11 external API tool definitions
-├── rag.py                ← Qdrant Cloud vector search tool
-├── ingest.py             ← Document ingestion pipeline
-├── main.py               ← Terminal streaming chat loop
-├── streamlit_app.py      ← Browser UI + Live Dashboard
-│
-├── data/                 ← Add your PDF, DOCX, TXT files here
-│   └── sample.txt        ← Sample document to test RAG
-├── faiss_index/          ← Local FAISS index (auto-generated)
-└── logs/                 ← Application logs (auto-generated)
-```
-
 ---
 
 ## 🚀 Getting Started
@@ -253,45 +202,3 @@ CRICKETDATA_KEY=your_cricketdata_key
 | yfinance | Stocks and metals | No key needed | Unlimited |
 
 ---
-
-## 💬 Example Queries
-
-```
-# Indian Markets
-What is Sensex today?
-What is the price of gold per 10g?
-Petrol price in Chennai?
-What is TCS stock price?
-
-# Crypto
-What is the price of bitcoin in rupees?
-
-# News & Search
-What is happening in India today?
-Search the web for latest AI news
-
-# Cricket
-Show me live cricket scores
-What is IPL 2026 schedule?
-
-# Documents
-What does my document say about machine learning?
-
-# Multi-Language
-தமிழில் சொல்லுங்கள் - இன்று தங்கம் விலை என்ன?
-हिंदी में बताओ - आज का मौसम कैसा है दिल्ली में?
-```
-
----
-
-## 🔒 Security
-
-- API keys stored only in `.env` locally — never in code
-- `.env` listed in `.gitignore` — never committed to Git
-- When deployed — keys stored in Streamlit Secrets Manager
-- `settings.py` validates all keys at startup via pydantic-settings
-- Code reads keys only via `get_settings()` — never `os.environ` directly
-
----
-
-*Built with ❤️ in India — Total infrastructure cost: ₹0.00/month*
